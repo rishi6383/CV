@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1"
+  />
+  <title>Face Emotion Recognition (6 Emotions)</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <script defer src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api/dist/face-api.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --text: #e5e7eb;
+      --subtext: #9ca3af;
+      --accent: #22d3ee;
+      --btn: #1f2937;
+      --ok: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;
+      background: linear-gradient(180deg, #0b1220 0%, #0f172a 100%);
+      color: var(--text);
+    }
+    .wrap { max-width: 1100px; margin: 32px auto; padding: 0 16px; }
+    header.top {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 16px; margin-bottom: 16px;
+    }
+    h1 { font-size: 20px; margin: 0; display: flex; gap: 10px; align-items: center; }
+    .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px;
+      background: rgba(34,211,238,0.15); color: var(--accent);
+      border: 1px solid rgba(34,211,238,0.25); }
+    .grid { display: grid; grid-template-columns: 1.1fr 0.9fr; gap: 16px; }
+    .card {
+      background: rgba(17,24,39,0.8);
+      border: 1px solid rgba(255,255,255,0.06);
+      border-radius: 14px; overflow: hidden;
+      box-shadow: 0 10px 30px rgba(2,8,23,0.6);
+    }
+    .card header { padding: 14px 16px; border-bottom: 1px solid rgba(255,255,255,0.06);
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), transparent); }
+    .card h2 { font-size: 14px; margin: 0; color: var(--subtext); letter-spacing: 0.3px; }
+    .content { padding: 14px; }
+    .media {
+      position: relative; width: 100%; aspect-ratio: 16/10; background: #0b1020;
+      border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.06);
+    }
+    video, canvas, img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+    button, label.file {
+      appearance: none; border: 1px solid rgba(255,255,255,0.08);
+      background: linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.03));
+      color: var(--text); padding: 10px 14px; border-radius: 10px; cursor: pointer;
+      font-size: 14px; transition: transform 0.02s ease, background 0.2s ease, border 0.2s ease;
+    }
+    button:hover, label.file:hover {
+      border-color: rgba(34,211,238,0.35);
+      background: linear-gradient(180deg, rgba(34,211,238,0.12), rgba(255,255,255,0.04));
+    }
+    button:active, label.file:active { transform: scale(0.99); }
+    button.primary {
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.8), rgba(14, 165, 233, 0.55));
+      border-color: rgba(14, 165, 233, 0.7);
+    }
+    button.ok {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.85), rgba(16, 185, 129, 0.6));
+      border-color: rgba(16, 185, 129, 0.75);
+    }
+    label.file input { display: none; }
+    .status { font-size: 12px; color: var(--subtext); margin-left: auto; }
+    .list { display: grid; gap: 12px; }
+    .item {
+      display: flex; flex-direction: column; gap: 8px; font-size: 14px;
+      background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.06);
+      padding: 10px; border-radius: 10px;
+    }
+    .rowTop { display: flex; justify-content: space-between; gap: 8px; }
+    .label { color: var(--subtext); }
+    .value { font-weight: 600; color: var(--text); text-transform: capitalize; }
+    .towers {
+      display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; margin-top: 4px;
+    }
+    .tower {
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .towerBarWrap {
+      height: 80px; width: 18px; border-radius: 6px; overflow: hidden;
+      border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.06);
+      display: flex; align-items: flex-end;
+    }
+    .towerBar {
+      width: 100%; height: 0%; background: linear-gradient(180deg, #22d3ee, #0ea5e9);
+      transition: height 0.2s ease;
+    }
+    .towerLabel { font-size: 11px; color: var(--subtext); text-transform: capitalize; }
+    .towerPct { font-size: 12px; color: var(--text); }
+    .note { font-size: 12px; color: var(--subtext); margin-top: 6px; }
+    footer { margin-top: 18px; font-size: 12px; color: var(--subtext); text-align: center; }
+    @media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top">
+      <h1>
+        Face Emotion Recognition
+        <span class="badge">In-Browser • 6 Emotions</span>
+      </h1>
+      <div class="status" id="status">Loading models...</div>
+    </header>
+
+    <div class="grid">
+      <section class="card">
+        <header><h2>Camera / Real-time</h2></header>
+        <div class="content">
+          <div class="media">
+            <video id="video" autoplay muted playsinline></video>
+            <canvas id="overlay"></canvas>
+          </div>
+          <div class="row">
+            <button id="startCam" class="primary">Start Camera</button>
+            <button id="stopCam">Stop</button>
+            <button id="snap" class="ok">Capture & Detect</button>
+            <span class="status" id="camStatus">Idle</span>
+          </div>
+          <div class="note">
+            For best results, good lighting and a centered face help.
+          </div>
+        </div>
+      </section>
+
+      <section class="card">
+        <header><h2>Image Upload</h2></header>
+        <div class="content">
+          <div class="media" style="aspect-ratio: 16/12;">
+            <img id="img" alt="" />
+            <canvas id="imgOverlay"></canvas>
+          </div>
+          <div class="row">
+            <label class="file">
+              <input id="file" type="file" accept="image/*" />
+              Choose Image
+            </label>
+            <button id="clearImg">Clear</button>
+            <span class="status" id="imgStatus">No image</span>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <section class="card" style="margin-top:16px;">
+      <header><h2>Detections</h2></header>
+      <div class="content">
+        <div id="summary" class="list"></div>
+        <div class="note">
+          Shows top emotion per face with 6 expression probability towers.
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      Camera use requires HTTPS or localhost. Processing happens on-device in your browser.
+    </footer>
+  </div>
+
+  <script>
+    // Pretrained model weights hosted via CDN:
+    // face-api expects files at MODEL_URL:
+    //  - tiny_face_detector_model-weights_manifest.json
+    //  - face_landmark_68_model-weights_manifest.json
+    //  - face_expression_model-weights_manifest.json
+    const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model/';
+
+    const SIX = ['happy', 'sad', 'angry', 'fearful', 'disgusted', 'surprised'];
+
+    const els = {
+      status: document.getElementById('status'),
+      video: document.getElementById('video'),
+      overlay: document.getElementById('overlay'),
+      camStatus: document.getElementById('camStatus'),
+      snap: document.getElementById('snap'),
+      startCam: document.getElementById('startCam'),
+      stopCam: document.getElementById('stopCam'),
+      img: document.getElementById('img'),
+      imgOverlay: document.getElementById('imgOverlay'),
+      file: document.getElementById('file'),
+      clearImg: document.getElementById('clearImg'),
+      summary: document.getElementById('summary'),
+    };
+
+    let stream = null;
+    let runningLoop = null;
+    let modelsLoaded = false;
+
+    function setStatus(msg) { els.status.textContent = msg; }
+    function setCamStatus(msg) { els.camStatus.textContent = msg; }
+    function setImgStatus(msg) { const el = document.getElementById('imgStatus'); if (el) el.textContent = msg; }
+
+    function bestExpressionSix(expressions) {
+      let top = { label: 'happy', prob: 0 };
+      SIX.forEach(k => {
+        const v = expressions[k] ?? 0;
+        if (v > top.prob) top = { label: k, prob: v };
+      });
+      return top;
+    }
+
+    function renderTowers(root, expressions) {
+      const wrap = document.createElement('div');
+      wrap.className = 'towers';
+      SIX.forEach(k => {
+        const v = (expressions[k] ?? 0) * 100;
+        const col = document.createElement('div');
+        col.className = 'tower';
+        col.innerHTML = `
+          <div class="towerBarWrap">
+            <div class="towerBar" style="height:${v.toFixed(0)}%"></div>
+          </div>
+          <div class="towerPct">${v.toFixed(1)}%</div>
+          <div class="towerLabel">${k}</div>
+        `;
+        wrap.appendChild(col);
+      });
+      root.appendChild(wrap);
+    }
+
+    function renderSummary(detections, context) {
+      els.summary.innerHTML = '';
+      if (!detections || detections.length === 0) {
+        els.summary.innerHTML = '<div class="item"><div class="label">No faces detected</div></div>';
+        return;
+      }
+      detections.forEach((det, i) => {
+        const top = bestExpressionSix(det.expressions);
+        const box = det.detection.box;
+        const root = document.createElement('div');
+        root.className = 'item';
+        const title = document.createElement('div');
+        title.className = 'rowTop';
+        title.innerHTML = `
+          <div class="label">${context} • Face #${i + 1}</div>
+          <div class="value">${top.label} ${(top.prob * 100).toFixed(1)}%</div>
+        `;
+        const meta = document.createElement('div');
+        meta.className = 'note';
+        meta.textContent = `x:${box.x.toFixed(0)} y:${box.y.toFixed(0)} w:${box.width.toFixed(0)} h:${box.height.toFixed(0)}`;
+        root.appendChild(title);
+        root.appendChild(meta);
+        renderTowers(root, det.expressions);
+        els.summary.appendChild(root);
+      });
+    }
+
+    function drawDetections(canvas, detections, dims) {
+      const ctx = canvas.getContext('2d');
+      canvas.width = dims.width;
+      canvas.height = dims.height;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      if (!detections) return;
+
+      ctx.lineWidth = 2;
+      detections.forEach(det => {
+        const { x, y, width, height } = det.detection.box;
+        const top = bestExpressionSix(det.expressions);
+        ctx.strokeStyle = '#22d3ee';
+        ctx.strokeRect(x, y, width, height);
+
+        const label = `${top.label} ${(top.prob * 100).toFixed(0)}%`;
+        ctx.font = '12px system-ui';
+        const textW = ctx.measureText(label).width + 12;
+        ctx.fillStyle = 'rgba(2,6,23,0.85)';
+        ctx.fillRect(x, Math.max(0, y - 18), textW, 18);
+        ctx.fillStyle = '#e5e7eb';
+        ctx.fillText(label, x + 6, Math.max(12, y - 6));
+      });
+    }
+
+    async function loadModels() {
+      setStatus('Loading models...');
+      await Promise.all([
+        faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+        faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL),
+      ]);
+      modelsLoaded = true;
+      setStatus('Models ready');
+    }
+
+    function getDetectorOptions() {
+      // Increase inputSize (e.g., 416 or 512) for higher accuracy if your device is fast enough
+      return new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+    }
+
+    async function startCamera() {
+      if (!modelsLoaded) await loadModels();
+      if (stream) return;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        els.video.srcObject = stream;
+        setCamStatus('Camera started');
+        runRealtimeLoop();
+      } catch (err) {
+        console.error(err);
+        setCamStatus('Camera error: ' + (err && err.message ? err.message : err));
+      }
+    }
+
+    function stopCamera() {
+      if (runningLoop) {
+        cancelAnimationFrame(runningLoop);
+        runningLoop = null;
+      }
+      if (stream) {
+        stream.getTracks().forEach(t => t.stop());
+        stream = null;
+      }
+      els.video.srcObject = null;
+      setCamStatus('Stopped');
+      const ctx = els.overlay.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, els.overlay.width, els.overlay.height);
+    }
+
+    async function runRealtimeLoop() {
+      if (!stream) return;
+      const loop = async () => {
+        if (!stream) return;
+        const opts = getDetectorOptions();
+        const detections = await faceapi
+          .detectAllFaces(els.video, opts)
+          .withFaceLandmarks()
+          .withFaceExpressions();
+
+        const dims = faceapi.matchDimensions(els.overlay, els.video, true);
+        const resized = faceapi.resizeResults(detections, dims);
+        drawDetections(els.overlay, resized, dims);
+        runningLoop = requestAnimationFrame(loop);
+      };
+      runningLoop = requestAnimationFrame(loop);
+    }
+
+    async function captureAndDetect() {
+      if (!modelsLoaded) await loadModels();
+      if (!els.video.videoWidth) {
+        setCamStatus('Camera not started');
+        return;
+      }
+      // Snapshot current frame to an offscreen canvas
+      const temp = document.createElement('canvas');
+      temp.width = els.video.videoWidth;
+      temp.height = els.video.videoHeight;
+      temp.getContext('2d').drawImage(els.video, 0, 0);
+      const opts = getDetectorOptions();
+      const detections = await faceapi
+        .detectAllFaces(temp, opts)
+        .withFaceLandmarks()
+        .withFaceExpressions();
+
+      const dims = { width: temp.width, height: temp.height };
+      drawDetections(els.overlay, detections, dims);
+      renderSummary(detections, 'Snapshot');
+      setCamStatus(detections.length ? `Detected ${detections.length} face(s)` : 'No faces detected');
+    }
+
+    async function handleImage(file) {
+      if (!modelsLoaded) await loadModels();
+      if (!file) return;
+      const url = URL.createObjectURL(file);
+      els.img.src = url;
+      els.img.onload = async () => {
+        const opts = getDetectorOptions();
+        const detections = await faceapi
+          .detectAllFaces(els.img, opts)
+          .withFaceLandmarks()
+          .withFaceExpressions();
+
+        const drawDims = faceapi.matchDimensions(els.imgOverlay, els.img, true);
+        const resized = faceapi.resizeResults(detections, drawDims);
+
+        drawDetections(els.imgOverlay, resized, drawDims);
+        renderSummary(detections, 'Image');
+        setImgStatus(detections.length ? `Detected ${detections.length} face(s)` : 'No faces detected');
+        URL.revokeObjectURL(url);
+      };
+    }
+
+    function clearImage() {
+      els.img.removeAttribute('src');
+      const ctx = els.imgOverlay.getContext('2d');
+      if (ctx) ctx.clearRect(0, 0, els.imgOverlay.width, els.imgOverlay.height);
+      setImgStatus('No image');
+    }
+
+    // Events
+    els.startCam.addEventListener('click', startCamera);
+    els.stopCam.addEventListener('click', stopCamera);
+    els.snap.addEventListener('click', captureAndDetect);
+    els.file.addEventListener('change', e => handleImage(e.target.files[0]));
+    els.clearImg.addEventListener('click', clearImage);
+
+    // Preload models
+    loadModels().catch(console.error);
+  </script>
+</body>
+</html>
